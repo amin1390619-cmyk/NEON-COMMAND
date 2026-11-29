@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
+    <!-- اندروید ۱۱ به بعد: باز کردن صفحهٔ ثبت نظر در بازار (نظرسنجی بعد از اولین برد) -->
+    <queries>
+        <package android:name="com.farsitel.bazaar" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:label="NEON COMMAND"
