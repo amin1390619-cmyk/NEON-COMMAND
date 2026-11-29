@@ -14,12 +14,12 @@
    ai:'بسته هوش مصنوعی',aiD:'بازی با AI در هر سه سطح',full:'نسخه کامل',fullD:'نقشه راکتور + بازی آنلاین + بازی با AI',
    up:'ارتقا به نسخه کامل',upD:'بسته هوش مصنوعی رو داری؛ فقط مابه‌التفاوت رو می‌دی',
    restore:'بازیابی خریدها',checking:'در حال بررسی خریدها…',none:'خریدی پیدا نشد.',ok:'خرید انجام شد. حالا می‌تونی بازی کنی.',
-   errStore:'به {s} وصل نشد. مطمئن شو {s} نصب و اینترنت وصله.',errFail:'خرید انجام نشد. دوباره تلاش کن.',noApp:'خرید فقط داخل برنامه اندروید کار می‌کنه.'},
+   errStore:'به {s} وصل نشد. مطمئن شو {s} نصب و اینترنت وصله.',errFail:'خرید انجام نشد. دوباره تلاش کن.',errNA:'این خرید فعلاً در {s} در دسترس نیست.',noApp:'خرید فقط داخل برنامه اندروید کار می‌کنه.'},
   en:{title:'This is locked',needAi:'Buy one of the packs to play against the AI.',needFull:'This needs the full version (Reactor map and online play).',
    ai:'AI pack',aiD:'Play vs AI on all three levels',full:'Full version',fullD:'Reactor map + online play + vs AI',
    up:'Upgrade to full version',upD:'You own the AI pack; pay only the difference',
    restore:'Restore purchases',checking:'Checking purchases…',none:'No purchases found.',ok:'Purchase complete. You can play now.',
-   errStore:'Could not reach {s}. Make sure {s} is installed and you are online.',errFail:'Purchase failed. Please try again.',noApp:'Purchases only work inside the Android app.'}
+   errStore:'Could not reach {s}. Make sure {s} is installed and you are online.',errFail:'Purchase failed. Please try again.',errNA:'This purchase is not available in {s} right now.',noApp:'Purchases only work inside the Android app.'}
  };
  const t=k=>((T[S.lang]||T.fa)[k])||T.fa[k]||k;
  const st={owned:new Set(),store:'',need:null};
@@ -28,7 +28,7 @@
  const hasFull=()=>!enforced()||st.owned.has(SKU.full)||(st.owned.has(SKU.ai)&&st.owned.has(SKU.up));
  const hasAI=()=>hasFull()||st.owned.has(SKU.ai);
  const storeName=()=>st.store==='myket'?(S.lang==='fa'?'مایکت':'Myket'):(S.lang==='fa'?'بازار':'Bazaar');
- const setMsg=m=>{const e=document.getElementById('payMsg');if(e)e.textContent=m||''};
+ const setMsg=(m,err)=>{const e=document.getElementById('payMsg');if(!e)return;e.textContent=m||'';e.style.color=err?'#FF5C7A':'#8b93a7';e.style.fontSize=err?'14px':'12px';e.style.fontWeight=err?'700':'400'};
 
  function paint(){
   [['#bAI',hasAI()],['#bOnline',hasFull()]].forEach(([q,ok])=>{
@@ -55,12 +55,12 @@
   const b=br();if(!b){setMsg(t('noApp'));return}
   if(st.owned.has(sku))return;
   setMsg('…');
-  try{b.buy(sku)}catch(e){setMsg(t('errFail'))}}
+  try{b.buy(sku)}catch(e){setMsg(t('errFail'),true)}}
 
  function restore(){
   const b=br();if(!b){setMsg(t('noApp'));return}
   setMsg(t('checking'));
-  try{b.refresh()}catch(e){setMsg(t('errFail'))}}
+  try{b.refresh()}catch(e){setMsg(t('errFail'),true)}}
 
  window.NCPay={onEvent:function(p){try{
   if(!p||typeof p!=='object')return;
@@ -71,11 +71,11 @@
    if(document.getElementById('payRestore')){
     if(st.need==='ai'?hasAI():hasFull())done();
     else if(p.live)setMsg(t('none'))}}
-  else if(p.kind==='stateError'){setMsg(t('errStore').split('{s}').join(storeName()))}
+  else if(p.kind==='stateError'){setMsg(t('errStore').split('{s}').join(storeName()),true)}
   else if(p.kind==='buy'){
    if(p.ok)done();
    else if(p.error==='cancelled')setMsg('');
-   else setMsg(t(p.error==='no_store'?'errStore':'errFail').split('{s}').join(storeName()))}
+   else setMsg(t(p.error==='no_store'?'errStore':(p.error==='unavailable'?'errNA':'errFail')).split('{s}').join(storeName()),true)}
  }catch(e){}}};
 
  /* قبل از اجرای دکمه‌های بازی (که با onclick تنظیم شده‌اند) کلیک را می‌گیرد */
