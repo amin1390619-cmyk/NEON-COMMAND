@@ -1,5 +1,7 @@
 package com.neoncommand.app
 
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import ir.cafebazaar.poolakey.Payment
 import ir.cafebazaar.poolakey.config.PaymentConfiguration
@@ -20,6 +22,15 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
     private var connecting = false
     private var disconnector: (() -> Unit)? = null
     private val waiting = mutableListOf<(Boolean) -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    /** اگر بازار در زمان مقرر جواب نداد، به‌جای انتظار بی‌پایان خطا برمی‌گردانیم. */
+    private val connectTimeout = Runnable {
+        if (connecting) {
+            connecting = false
+            flush(false)
+        }
+    }
 
     private fun flush(ok: Boolean) {
         val list = waiting.toList()
@@ -38,11 +49,13 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
         try {
             val paymentConnection = payment.connect {
                 connectionSucceed {
+                    main.removeCallbacks(connectTimeout)
                     connecting = false
                     connected = true
                     flush(true)
                 }
                 connectionFailed {
+                    main.removeCallbacks(connectTimeout)
                     connecting = false
                     connected = false
                     flush(false)
@@ -52,7 +65,9 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
                 }
             }
             disconnector = { paymentConnection.disconnect() }
+            main.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS)
         } catch (e: Exception) {
+            main.removeCallbacks(connectTimeout)
             connecting = false
             flush(false)
         }
@@ -117,6 +132,8 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
     }
 
     companion object {
+        private const val CONNECT_TIMEOUT_MS = 12_000L
+
         // کلید عمومی RSA از پنل بازار (عمومی است و گذاشتنش داخل کد مشکلی ندارد)
         private const val RSA_PUBLIC_KEY = "MIHNMA0GCSqGSIb3DQEBAQUAA4G7ADCBtwKBrwDC6NL+ilS2a+BiTqthiUQUWGOJ/rni3GhQmt3J2gRxLZNR5/rTUCz4Dv8Zrm4VmVVj2ckH04C/Ac0Pl+C8bTdrjQt+o9krOXEGyVGONRJWtl9LE4VcaiX9+p/cw9D/zb6UvOUUjayjPWEYhOQRG7FB5glS4te6FP6pDbHzKSilrzi6Wkbo9EBZtztaoLTkbS8Enm/O/01rIyBbyZTKoZOC5fKWB3iQKWRXlc7TQ2sCAwEAAQ=="
     }
