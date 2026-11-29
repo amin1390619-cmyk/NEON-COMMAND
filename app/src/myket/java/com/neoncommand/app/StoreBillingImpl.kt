@@ -37,6 +37,14 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
     private var bound = false
     private val waiting = mutableListOf<(Boolean) -> Unit>()
 
+    /** اگر اتصال به مایکت در زمان مقرر برقرار نشد، به‌جای انتظار بی‌پایان خطا برمی‌گردانیم. */
+    private val connectTimeout = Runnable {
+        if (connecting) {
+            connecting = false
+            flush(false)
+        }
+    }
+
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val s = IInAppBillingService.Stub.asInterface(binder)
@@ -47,6 +55,7 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
                     false
                 }
                 main.post {
+                    main.removeCallbacks(connectTimeout)
                     connecting = false
                     service = if (ok) s else null
                     flush(ok)
@@ -91,6 +100,7 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
         }
         if (started) {
             bound = true
+            main.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS)
         } else {
             connecting = false
             flush(false)
@@ -200,6 +210,14 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
             onResult(true, null)
             return
         }
+        if (c == 4) { // محصول در مایکت وجود ندارد / فعال نیست
+            onResult(false, "unavailable")
+            return
+        }
+        if (c == 2 || c == 3) { // سرویس مایکت یا حساب کاربری در دسترس نیست
+            onResult(false, "no_store")
+            return
+        }
         val pi = b.getParcelable<PendingIntent>("BUY_INTENT")
         if (c != 0 || pi == null) {
             onResult(false, "failed")
@@ -256,6 +274,8 @@ class StoreBillingImpl(private val activity: ComponentActivity) : StoreBilling {
     }
 
     companion object {
+        private const val CONNECT_TIMEOUT_MS = 12_000L
+
         // شناسهٔ محصولات در مایکت (شناسه‌ها در مایکت یکتا هستند، پس با بازار فرق دارند).
         // سمت چپ: شناسه‌ای که بازی استفاده می‌کند. سمت راست: شناسهٔ ساخته‌شده در پنل مایکت.
         private val TO_STORE = mapOf(
